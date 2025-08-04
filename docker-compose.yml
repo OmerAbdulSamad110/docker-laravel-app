@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+    app:
+        build: .
+        container_name: app
+        # restart: unless-stopped
+        ports:
+            - 80:80
+        environment:
+            APP_ENV: production
+            APP_KEY: ${APP_KEY}
+            DB_HOST: ${DB_HOST} # <--- Use your remote DB server here!
+            DB_DATABASE: ${DB_DATABASE}
+            DB_USERNAME: ${DB_USERNAME}
+            DB_PASSWORD: ${DB_PASSWORD}
+            REDIS_HOST: redis
+            REDIS_PASSWORD: ${REDIS_PASSWORD}
+        volumes:
+            - ./:/var/www/html
+        networks:
+            - app_network
+        depends_on:
+            - redis
+
+    redis:
+        image: redis:latest
+        container_name: redis
+        # restart: unless-stopped
+        command: [ "redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes" ]
+        expose:
+            - 6379
+        healthcheck:
+            test: [ "CMD", "redis-cli", "--raw", "incr", "ping" ]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+        networks:
+            - app_network
+
+    redisinsight:
+        image: redislabs/redisinsight:latest
+        container_name: redisinsight
+        # restart: unless-stopped
+        ports:
+            - 5540:5540
+        environment:
+            REDISINSIGHT_REDIS_HOST: ${REDIS_HOST}
+            REDISINSIGHT_REDIS_PORT: ${REDIS_PORT}
+            REDISINSIGHT_REDIS_PASSWORD: ${REDIS_PASSWORD}
+        depends_on:
+            - redis
+        networks:
+            - app_network
+
+    phpmyadmin:
+        image: phpmyadmin/phpmyadmin
+        container_name: phpmyadmin
+        # restart: unless-stopped
+        ports:
+            - 8080:80
+        environment:
+            PMA_HOST: ${DB_HOST}
+            PMA_PORT: ${DB_PORT}
+            PMA_USER: ${DB_USERNAME}
+            PMA_PASSWORD: ${DB_PASSWORD}
+            PMA_ARBITRARY: 1 # Allow login to any server
+            UPLOAD_LIMIT: 100M
+            # Add these for better subdirectory support
+            PMA_ABSOLUTE_URI: https://localorbis.net/phpmyadmin/
+            PMA_BASE_URI: /phpmyadmin
+            # Optional: Hide server selection if you only have one DB
+            # PMA_ONLY_DB: ${DB_DATABASE}
+            # Security: Hide PHP version and server info
+            HIDE_PHP_VERSION: 'true'
+            # Memory limit for PHP
+            MEMORY_LIMIT: 512M
+            # Max execution time
+            MAX_EXECUTION_TIME: 600
+        healthcheck:
+            test: [ "CMD", "curl", "-f", "http://localhost" ]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 30s
+        networks:
+            - app_network
+
+networks:
+    app_network:
