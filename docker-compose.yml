@@ -1,90 +1,102 @@
-version: '3.8'
-
 services:
     app:
-        build: .
+        build:
+            context: .
+            dockerfile: Dockerfile
         container_name: app
         # restart: unless-stopped
         ports:
-            - 80:80
-        environment:
-            APP_ENV: production
-            APP_KEY: ${APP_KEY}
-            DB_HOST: ${DB_HOST} # <--- Use your remote DB server here!
-            DB_DATABASE: ${DB_DATABASE}
-            DB_USERNAME: ${DB_USERNAME}
-            DB_PASSWORD: ${DB_PASSWORD}
-            REDIS_HOST: redis
-            REDIS_PASSWORD: ${REDIS_PASSWORD}
+            - "80:80"
         volumes:
-            - ./:/var/www/html
-        networks:
-            - app_network
+            - ./storage/logs:/var/www/html/storage/logs
+            - ./storage/app:/var/www/html/storage/app
+        environment:
+            - APP_ENV=${APP_ENV}
+            - APP_DEBUG=${APP_DEBUG}
+            - REDIS_HOST=${REDIS_HOST}
+            - REDIS_PORT=${REDIS_PORT}
+            - REDIS_PASSWORD=${REDIS_PASSWORD}
+            - REDIS_DB=${REDIS_DB}
+            - SESSION_DRIVER=${SESSION_DRIVER}
+            - QUEUE_CONNECTION=${QUEUE_CONNECTION}
+            - DB_HOST=${DB_HOST}
+            - DB_PORT=${DB_PORT}
+            - DB_DATABASE=${DB_DATABASE}
+            - DB_USERNAME=${DB_USERNAME}
+            - DB_PASSWORD=${DB_PASSWORD}
+            - DB_CONNECTION=${DB_CONNECTION}
         depends_on:
             - redis
+        networks:
+            - laravel-network
 
     redis:
         image: redis:latest
         container_name: redis
         # restart: unless-stopped
         command: [ "redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes" ]
-        expose:
-            - 6379
+        volumes:
+            - redis-data:/data
         healthcheck:
             test: [ "CMD", "redis-cli", "--raw", "incr", "ping" ]
             interval: 30s
             timeout: 10s
             retries: 3
         networks:
-            - app_network
-
-    redisinsight:
-        image: redislabs/redisinsight:latest
-        container_name: redisinsight
-        # restart: unless-stopped
-        ports:
-            - 5540:5540
-        environment:
-            REDISINSIGHT_REDIS_HOST: ${REDIS_HOST}
-            REDISINSIGHT_REDIS_PORT: ${REDIS_PORT}
-            REDISINSIGHT_REDIS_PASSWORD: ${REDIS_PASSWORD}
-        depends_on:
-            - redis
-        networks:
-            - app_network
+            - laravel-network
+        # Redis is only accessible internally
 
     phpmyadmin:
-        image: phpmyadmin/phpmyadmin
+        image: phpmyadmin/phpmyadmin:latest
         container_name: phpmyadmin
         # restart: unless-stopped
         ports:
-            - 8080:80
+            - "8080:80"
         environment:
-            PMA_HOST: ${DB_HOST}
-            PMA_PORT: ${DB_PORT}
-            PMA_USER: ${DB_USERNAME}
-            PMA_PASSWORD: ${DB_PASSWORD}
-            PMA_ARBITRARY: 1 # Allow login to any server
-            UPLOAD_LIMIT: 100M
-            # Add these for better subdirectory support
-            PMA_ABSOLUTE_URI: https://localorbis.net/phpmyadmin/
-            PMA_BASE_URI: /phpmyadmin
-            # Optional: Hide server selection if you only have one DB
-            # PMA_ONLY_DB: ${DB_DATABASE}
+            - PMA_ARBITRARY=1 # Allow login to any server
+            - PMA_HOST=${DB_HOST}
+            - PMA_PORT=${DB_PORT:-3306}
+            - PMA_USER=${DB_USERNAME}
+            - PMA_PASSWORD=${DB_PASSWORD}
+            - UPLOAD_LIMIT=256M
+            - PMA_ABSOLUTE_URI=https://localorbis.net/phpmyadmin/
+            - PMA_BASE_URI=/phpmyadmin
             # Security: Hide PHP version and server info
-            HIDE_PHP_VERSION: 'true'
+            - HIDE_PHP_VERSION=1
             # Memory limit for PHP
-            MEMORY_LIMIT: 512M
+            - MEMORY_LIMIT=512M
             # Max execution time
-            MAX_EXECUTION_TIME: 600
+            - MAX_EXECUTION_TIME=600
         healthcheck:
-            test: [ "CMD", "curl", "-f", "http://localhost" ]
+            test: [ "CMD", "curl", "-f", "http://localhost:8080" ]
             interval: 30s
             timeout: 10s
             retries: 3
             start_period: 30s
         networks:
-            - app_network
+            - laravel-network
+
+    redisinsight:
+        image: redislabs/redisinsight:latest
+        container_name: redisinsight
+        # restart: unless-stopped
+        depends_on:
+            - redis
+        environment:
+            - 'REDISINSIGHT_REDIS_HOST=${REDIS_HOST}'
+            - 'REDISINSIGHT_REDIS_PORT=${REDIS_PORT}'
+        ports:
+            - '5540:5540'
+        volumes:
+            - redisinsight-data:/data
+        networks:
+            - laravel-network
+
+volumes:
+    redis-data:
+    redisinsight-data:
+
 
 networks:
-    app_network:
+    laravel-network:
+        driver: bridge

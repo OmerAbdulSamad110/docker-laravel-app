@@ -1,8 +1,55 @@
+# Git
 .git
-node_modules
-vendor
-.env
-storage/logs/*
-tests
-docker-compose.yml
+.gitignore
+.gitattributes
+
+# Docker
 Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Documentation
+README.md
+*.md
+
+# Node.js
+node_modules
+npm-debug.log
+yarn-error.log
+
+# Environment files
+.env.local
+.env.*.local
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Laravel specific
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/framework/cache/*
+!/storage/framework/cache/.gitkeep
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitkeep
+/storage/framework/views/*
+!/storage/framework/views/.gitkeep
+/bootstrap/cache/*
+!/bootstrap/cache/.gitkeep
+
+# Tests
+/tests
+phpunit.xml
+.phpunit.result.cache
+
+# Development tools
+.php_cs.cache
+.phpstan.neon
+phpstan.neon
